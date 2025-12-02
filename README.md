@@ -32,6 +32,16 @@ Add below settings to enable Emmet for .ss files:
 }
 ```
 
+## Disable Sanchez snippets
+
+The snippets can tank performance on loading a new project. To disable them, open `Preferences` -> `Settings` and add:
+
+```json
+"SilverStripe.enableSanchez": false
+```
+
+or tick the checkbox in the extension settings.
+
 ## Contributions
 
 Go for gold, if it adds value, add it and I'll merge it.
