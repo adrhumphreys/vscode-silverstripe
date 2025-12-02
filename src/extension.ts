@@ -17,95 +17,100 @@ export function activate(context: vscode.ExtensionContext) {
 
   const config = vscode.workspace.getConfiguration('SilverStripe');
 
-  let vsconfig = {
-    comments: config.get('comments'),
-    useItems: config.get('useItems')
-  };
+  // Check if Sanchez is enabled (defaults to true)
+  const enableSanchez = config.get('enableSanchez', true);
 
-  // if null use `.silverstripe_sanchez` file config if available either in
-  // the home directory or active project
-  if (vsconfig.comments === 'null') {
-    delete vsconfig.comments;
-  };
+  if (enableSanchez) {
+    let vsconfig = {
+      comments: config.get('comments'),
+      useItems: config.get('useItems')
+    };
 
-  // if null use `.silverstripe_sanchez` file config if available either in
-  // the home directory or active project
-  if (vsconfig.useItems === 'null') {
-    delete vsconfig.useItems;
-  };
+    // if null use `.silverstripe_sanchez` file config if available either in
+    // the home directory or active project
+    if (vsconfig.comments === 'null') {
+      delete vsconfig.comments;
+    };
 
-  sanchez = new Enginez({
-    rootPaths: paths,
-    // VsCode settings override .silverstripe_sanchez
-    config: vsconfig
-  });
+    // if null use `.silverstripe_sanchez` file config if available either in
+    // the home directory or active project
+    if (vsconfig.useItems === 'null') {
+      delete vsconfig.useItems;
+    };
 
-  // Read _config yaml files.
-  sanchez.readConfig();
+    sanchez = new Enginez({
+      rootPaths: paths,
+      // VsCode settings override .silverstripe_sanchez
+      config: vsconfig
+    });
 
-  // Index theme files.
-  sanchez.indexTheme();
+    // Read _config yaml files.
+    sanchez.readConfig();
 
-  // Build additional theme snippets based on themeindex.
-  // e.g. includepagination will complete to <% include SilverStripe/Blog/Pagination %>
-  sanchez.buildThemeSnippets();
+    // Index theme files.
+    sanchez.indexTheme();
 
-  if (config.get('showSnippetCount')) {
-    // Output snippet count incase of future issues,
-    // may remove in future if happy we don't have
-    // more issues.
-    const foundSnippets = sanchez.snippets({
-      prefix: true,
-      scope: true,
-      language: true
-    }).length;
-    const totalSnippets = sanchez.allSnippets.length;
+    // Build additional theme snippets based on themeindex.
+    // e.g. includepagination will complete to <% include SilverStripe/Blog/Pagination %>
+    sanchez.buildThemeSnippets();
 
-    vscode.window.showInformationMessage(
-      `${foundSnippets} Silverstripe snippets available from a total of ${totalSnippets} found.`
-    );
+    if (config.get('showSnippetCount')) {
+      // Output snippet count incase of future issues,
+      // may remove in future if happy we don't have
+      // more issues.
+      const foundSnippets = sanchez.snippets({
+        prefix: true,
+        scope: true,
+        language: true
+      }).length;
+      const totalSnippets = sanchez.allSnippets.length;
+
+      vscode.window.showInformationMessage(
+        `${foundSnippets} Silverstripe snippets available from a total of ${totalSnippets} found.`
+      );
+    }
+
+    context.subscriptions.push(
+      vscode.languages.registerCompletionItemProvider(
+        [
+          { scheme: 'file', language: 'php' },
+          { scheme: 'untitled', language: 'php' },
+          { scheme: 'file', language: 'yaml',  },
+          { scheme: 'file', language: 'silverstripe' }
+        ],
+        new silverstripeCompletionProvider(sanchez),
+        '.'
+      )
+    )
+
+    context.subscriptions.push(
+      vscode.commands.registerTextEditorCommand(
+        'silverstripe.injectUseItems',
+        (textEditor: vscode.TextEditor, edit: vscode.TextEditorEdit, useItems: []) => {
+          // Get a list of locations to safely apply use items from sanchez.
+          // Then insert in the given locations.
+          sanchez.getUseItemLoc({
+            // Pass through the current editor view contents.
+            text: textEditor.document.getText(),
+            // Pass the useItems set specified in the suggestion.
+            useItems: useItems
+          }).forEach(useItem => {
+            edit.insert(
+              new vscode.Position(useItem.line, 0),
+              useItem.body
+            )
+          })
+        }
+      )
+    )
+
+    context.subscriptions.push(
+      vscode.languages.registerDefinitionProvider(
+        { scheme: "file", language: "silverstripe" },
+        new silverstripeDefinitionProvider(sanchez)
+      )
+    )
   }
-
-  context.subscriptions.push(
-    vscode.languages.registerCompletionItemProvider(
-      [
-        { scheme: 'file', language: 'php' },
-        { scheme: 'untitled', language: 'php' },
-        { scheme: 'file', language: 'yaml',  },
-        { scheme: 'file', language: 'silverstripe' }
-      ],
-      new silverstripeCompletionProvider(sanchez),
-      '.'
-    )
-  )
-
-  context.subscriptions.push(
-    vscode.commands.registerTextEditorCommand(
-      'silverstripe.injectUseItems',
-      (textEditor: vscode.TextEditor, edit: vscode.TextEditorEdit, useItems: []) => {
-        // Get a list of locations to safely apply use items from sanchez.
-        // Then insert in the given locations.
-        sanchez.getUseItemLoc({
-          // Pass through the current editor view contents.
-          text: textEditor.document.getText(),
-          // Pass the useItems set specified in the suggestion.
-          useItems: useItems
-        }).forEach(useItem => {
-          edit.insert(
-            new vscode.Position(useItem.line, 0),
-            useItem.body
-          )
-        })
-      }
-    )
-  )
-
-  context.subscriptions.push(
-    vscode.languages.registerDefinitionProvider(
-      { scheme: "file", language: "silverstripe" },
-      new silverstripeDefinitionProvider(sanchez)
-    )
-  )
 }
 
 export function deactivate() {
