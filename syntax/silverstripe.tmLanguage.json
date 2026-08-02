@@ -88,6 +88,9 @@
       "name": "meta.tag.block.any.html.ss",
       "patterns": [
         {
+          "include": "text.html.basic"
+        },
+        {
           "include": "#ss-variable-open"
         },
         {
